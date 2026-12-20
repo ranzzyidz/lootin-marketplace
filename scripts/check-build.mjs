@@ -18,11 +18,20 @@ const html = readFileSync(
 const script = html.match(/<script>([\s\S]+?)<\/script>/);
 assert.ok(script, "Skrip vanilla tidak ditemukan");
 new Script(script[1], { filename: "standalone/index.html" });
-const hero = readFileSync(
-  new URL("../public/hero.svg", import.meta.url),
-).toString("base64");
+// Git can convert the SVG to CRLF on Windows without changing the embedded Base64.
+// Ignore line-ending style and any final newline added by an editor.
+const normalizeEol = (text) => text.replace(/\r\n?/g, "\n").replace(/\n+$/, "");
+const hero = normalizeEol(
+  readFileSync(new URL("../public/hero.svg", import.meta.url), "utf8"),
+);
+const embedded = html.matchAll(
+  /data:image\/svg\+xml;base64,([A-Za-z0-9+/]+=*)/g,
+);
 assert.ok(
-  html.includes("data:image/svg+xml;base64," + hero),
+  Array.from(embedded).some(
+    ([, data]) =>
+      normalizeEol(Buffer.from(data, "base64").toString("utf8")) === hero,
+  ),
   "Ilustrasi vanilla belum diperbarui",
 );
 console.log("Modul produksi, sintaks vanilla, dan ilustrasi Lootin siap.");
