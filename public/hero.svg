@@ -1,0 +1,148 @@
+<svg viewBox="0 0 660 454" role="img" aria-label="Kontroler putih oranye melayang di antara koin emas dan berlian biru" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<filter id="refraction" x="-5%" y="-10%" width="110%" height="120%" color-interpolation-filters="sRGB">
+  <feTurbulence type="fractalNoise" baseFrequency=".018 .035" numOctaves="2" result="noise" seed="9"/>
+  <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+</filter>
+<linearGradient id="brand" x2=".2" y2="1"><stop stop-color="#ff9938"/><stop offset="1" stop-color="#ff6100"/></linearGradient>
+<symbol id="mark" viewBox="0 0 50 44">
+ <g transform="rotate(-9 25 22)">
+ <path d="M14 6C7 7 5 15 2 28c-2 11 5 15 12 9l6-6h10l6 6c7 6 14 2 12-9C45 15 43 7 36 6Q25 3 14 6" fill="url(#brand)"/>
+ <path d="M11 19h10m-5-5v10" stroke="white" stroke-width="4" stroke-linecap="round"/>
+ <g fill="white"><circle cx="31" cy="21" r="2.5"/><circle cx="37" cy="16" r="2.5"/></g>
+ </g>
+</symbol>
+<linearGradient id="gold" x1=".23" y1="0" x2=".8" y2="1"><stop stop-color="#fffabc"/><stop offset=".25" stop-color="#ffdf46"/><stop offset=".64" stop-color="#ffa207"/><stop offset="1" stop-color="#df5503"/></linearGradient>
+<linearGradient id="rim" x2="0" y2="1"><stop stop-color="#ff9a04"/><stop offset=".26" stop-color="#fff264"/><stop offset=".5" stop-color="#ffb000"/><stop offset=".87" stop-color="#d95b00"/><stop offset="1" stop-color="#ffad14"/></linearGradient>
+<linearGradient id="star" x2=".4" y2="1"><stop stop-color="#ffffce"/><stop offset=".62" stop-color="#ffdf42"/><stop offset="1" stop-color="#ffb40c"/></linearGradient>
+<path id="tokenStar" d="m0-30 9 18 21 3-15 15 4 21L0 17l-19 10 4-21-15-15 21-3Z" stroke-linejoin="round" stroke-width="4"/>
+<g id="coin">
+ <circle r="49" cx="9" fill="url(#rim)"/>
+ <circle r="49" fill="url(#gold)" stroke="#ffdf6e" stroke-width="1.5"/>
+ <circle r="40" fill="url(#rim)" stroke="url(#star)" stroke-width="3"/>
+ <circle r="37" cy="1" fill="url(#gold)" transform="rotate(172)"/>
+ <use href="#tokenStar" y="4" fill="#da6000" stroke="#e87903"/>
+ <use href="#tokenStar" fill="url(#star)" stroke="url(#star)"/>
+ <path d="M-43-18Q-28-49 8-47" fill="none" stroke="#fffac1" stroke-width="3" stroke-linecap="round"/>
+</g>
+<linearGradient id="ice" x2=".5" y2="1"><stop stop-color="#edffff"/><stop offset=".42" stop-color="#33edff"/><stop offset=".82" stop-color="#00a2eb"/><stop offset="1" stop-color="#0050a7"/></linearGradient>
+<linearGradient id="cut" x2=".3" y2="1"><stop stop-color="#0790ce"/><stop offset=".45" stop-color="#71fdff"/><stop offset="1" stop-color="#1cadec"/></linearGradient>
+<g id="gem">
+ <path d="M-57-12-33-42H30L57-12 0 51Z" fill="url(#ice)" stroke="#c8ffff" stroke-width="2" stroke-linejoin="round"/>
+ <path d="M-57-12-33-42-23-14Z" fill="#82faff"/>
+ <path d="M-33-42-1-36-23-14Z" fill="#fff"/>
+ <path d="M-23-14-1-36 23-14Z" fill="url(#cut)"/>
+ <path d="M23-14-1-36 30-42Z" fill="#d6ffff"/>
+ <path d="M30-42 57-12 23-14Z" fill="#01bce6"/>
+ <path d="M-57-12-23-14 0 51Z" fill="url(#cut)"/>
+ <path d="M23-14 57-12 0 51Z" fill="#007cca"/>
+ <path d="M-23-14H23L0 51Z" fill="url(#ice)"/>
+ <path d="M-56-12-23-14H23L56-12M0 49-23-14-1-36 23-14 0 49" fill="none" stroke="#edffff" stroke-width="1.7"/>
+</g>
+<path id="spark" d="M0-17Q2-2 14 0 2 2 0 17-2 2-14 0-2-2 0-17"/>
+</defs>
+          <defs>
+            <linearGradient id="rubber" x1=".3" y1="0" x2=".7" y2="1">
+              <stop stop-color="#59565a"/><stop offset=".3" stop-color="#302d30"/><stop offset=".8" stop-color="#121014"/><stop offset="1" stop-color="#4a3931"/>
+            </linearGradient>
+            <radialGradient id="stick" cx=".32" cy=".2" r=".9"><stop stop-color="#676467"/><stop offset=".45" stop-color="#403e40"/><stop offset="1" stop-color="#141315"/></radialGradient>
+            <linearGradient id="china" x1=".2" y1="0" x2=".76" y2=".98">
+              <stop stop-color="#fff"/><stop offset=".4" stop-color="#fffdf9"/><stop offset=".78" stop-color="#eee4da"/><stop offset="1" stop-color="#d3b7a9"/>
+            </linearGradient>
+            <linearGradient id="edge" x1="0" y1=".1" x2=".15" y2="1">
+              <stop stop-color="#fefbf5"/><stop offset=".53" stop-color="#d3c4bc"/><stop offset=".91" stop-color="#b08c7c"/><stop offset="1" stop-color="#ffd9b4"/>
+            </linearGradient>
+            <linearGradient id="grip" x1="0" y1=".15" x2="1" y2=".48">
+              <stop stop-color="#ffaf38"/><stop offset=".16" stop-color="#ff7b08"/><stop offset=".52" stop-color="#fa5500"/><stop offset=".86" stop-color="#c33900"/><stop offset="1" stop-color="#f97604"/>
+            </linearGradient>
+            <radialGradient id="candy" cx=".3" cy=".13" r=".9">
+              <stop stop-color="#ffb448"/><stop offset=".45" stop-color="#ff7a05"/><stop offset=".83" stop-color="#ff5f00"/><stop offset="1" stop-color="#d43b00"/>
+            </radialGradient>
+            <linearGradient id="shadow" x2="0" y2="1"><stop stop-color="#3a1800" stop-opacity=".4"/><stop offset="1" stop-color="#713100" stop-opacity="0"/></linearGradient>
+            <filter id="blur" x="-60%" y="-200%" width="220%" height="500%"><feGaussianBlur stdDeviation="13"/></filter>
+            <filter id="softShadow" x="-50%" y="-60%" width="210%" height="240%"><feDropShadow dx="2" dy="6" stdDeviation="4" flood-color="#511d00" flood-opacity=".25"/></filter>
+            <filter id="bodyShadow" x="-30%" y="-40%" width="180%" height="210%"><feDropShadow dx="6" dy="20" stdDeviation="14" flood-color="#a24503" flood-opacity=".22"/></filter>
+            <path id="shell" d="M-119-107C-85-107-63-90 0-90S85-107 119-107C176-107 201-56 215 23C226 81 232 136 199 144C168 152 146 89 106 58Q91 48 65 53Q0 57-65 53Q-91 48-106 58C-146 89-168 152-199 144C-232 136-226 81-215 23C-201-56-176-107-119-107Z"/>
+            <path id="plate" d="M-119-107C-85-107-63-90 0-90S85-107 119-107Q175-107 194-43C207 2 164 18 124 38Q107 47 98 59Q86 70 68 66Q0 56-68 66Q-86 70-98 59Q-107 47-124 38C-164 18-207 2-194-43Q-175-107-119-107Z"/>
+            <path id="cross" d="M-9-37Q-13-37-13-33V-13H-33Q-37-13-37-9V9Q-37 13-33 13H-13V33Q-13 37-9 37H9Q13 37 13 33V13H33Q37 13 37 9V-9Q37-13 33-13H13V-33Q13-37 9-37Z"/>
+            <g id="analog">
+              <circle r="45" fill="url(#edge)" stroke="white" stroke-width="2"/>
+              <circle r="40" fill="#1a1310" stroke="#ff6500" stroke-width="3"/>
+              <circle r="36" cy="1" fill="url(#rubber)"/>
+              <circle r="32" cy="-3" fill="#161519"/>
+              <g transform="translate(-2 -9)" filter="url(#softShadow)">
+                <circle r="32" fill="url(#stick)" stroke="#252326"/>
+                <circle r="29" stroke-dasharray="1 2" stroke="#fff" stroke-opacity=".36" fill="none" stroke-width="3"/>
+                <circle r="24" fill="url(#rubber)" stroke="#18171a" stroke-width="1.5"/>
+                <circle r="22.5" fill="url(#stick)"/>
+                <path d="M-27-16Q-13-39 15-27" stroke="#fff" opacity=".45" fill="none"/>
+              </g>
+            </g>
+            <g id="abtn">
+              <circle r="19.8" cy="3" fill="#fff8ed"/>
+              <circle r="19" cy="2" fill="#b69986"/>
+              <circle r="17.4" fill="#ac3700"/>
+              <circle r="17.4" cy="-5" cx="-1" fill="url(#candy)" stroke="#ff7d00"/>
+              <path d="M-15-12Q-8-24 4-20" stroke="#fff5c8" opacity=".78" stroke-width="2" fill="none" stroke-linecap="round"/>
+            </g>
+            <g id="handle">
+              <path d="M-210-1C-233 91-227 142-199 144C-165 149-155 97-106 58L-112 40C-142 31-190-2-192-38Z" fill="url(#grip)"/>
+              <path d="M-214 28Q-232 145-192 139Q-222 129-214 28" fill="#ffb352" opacity=".7"/>
+              <path d="M-116 54Q-154 88-170 118Q-165 76-116 54" fill="#a63100" opacity=".28"/>
+            </g>
+            <pattern id="holes" width="7" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.45" fill="#88776c"/></pattern>
+          </defs>
+          <g fill="none" stroke="white" stroke-width="1.6">
+            <ellipse rx="322" ry="110" cx="333" cy="236" transform="rotate(-18 333 236)" opacity=".8"/>
+            <ellipse rx="292" ry="138" cx="340" cy="222" transform="rotate(22 340 222)" opacity=".55" stroke-dasharray="5 7"/>
+          </g>
+          <ellipse cx="340" cy="397" rx="186" ry="20" fill="#bf5100" opacity=".23" filter="url(#blur)"/>
+          <g transform="translate(338 208) rotate(-14) scale(1 .96)" filter="url(#bodyShadow)">
+            <g fill="url(#rubber)">
+              <rect x="-175" y="-113" width="98" height="54" rx="20" transform="rotate(-11 -126 -86)"/>
+              <rect x="77" y="-113" width="98" height="54" rx="20" transform="rotate(11 126 -86)"/>
+              <use href="#shell" x="5" y="17"/>
+            </g>
+            <use href="#shell" x="3" y="12" fill="url(#grip)"/>
+            <use href="#shell" fill="url(#china)"/>
+            <use href="#handle"/><use href="#handle" transform="scale(-1 1)"/>
+            <use href="#plate" y="8" fill="#6b4535"/>
+            <use href="#plate" y="6" fill="url(#edge)"/>
+            <use href="#plate" fill="url(#china)" stroke="#fffdf9" stroke-width="2"/>
+            <path d="M-71-97Q-54-94-48-70L-43-53Q-40-39-26-38H26Q40-39 43-53L48-70Q54-94 71-97" stroke="#dbcac0" fill="none" stroke-width="2"/>
+            <path d="M-71-95Q-54-92-48-68L-43-51Q-40-37-26-36H26Q40-37 43-51L48-68Q54-92 71-95" stroke="white" fill="none" stroke-width="2"/>
+            <g transform="translate(0 -63)">
+              <path d="M3-15-12 3H-2L-5 15 12-5H2Z" fill="url(#brand)"/>
+            </g>
+            <rect x="-25" y="-21" width="50" height="20" rx="9" fill="url(#holes)"/>
+            <g fill="url(#rubber)" filter="url(#softShadow)">
+              <rect x="-77" y="-58" width="21" height="10" rx="5" transform="rotate(18 -67 -53)"/>
+              <rect x="56" y="-58" width="21" height="10" rx="5" transform="rotate(-18 67 -53)"/>
+            </g>
+            <g transform="translate(-126 -29)">
+              <circle r="50" fill="#fff" opacity=".75" cy="2"/>
+              <circle r="49" fill="url(#edge)" transform="rotate(180)" opacity=".5"/>
+              <use href="#cross" fill="#161519" y="5" stroke="#322b27" stroke-width="3" filter="url(#softShadow)"/>
+              <use href="#cross" fill="url(#rubber)" y="-2" x="-2" stroke="#504e50" stroke-width="1.5"/>
+              <path d="M-7-26-2-31 3-26M-7 22-2 27 3 22M-26-7-31-2-26 3M22-7 27-2 22 3" stroke="#aaa5a2" fill="none" stroke-width="2" stroke-linejoin="round"/>
+            </g>
+            <g transform="translate(126 -28)" filter="url(#softShadow)">
+              <use href="#abtn" y="-34"/><use href="#abtn" x="-35"/><use href="#abtn" x="35"/><use href="#abtn" y="34"/>
+              <g stroke="#fff8e8" stroke-width="2.8" fill="none" stroke-linejoin="round" stroke-linecap="round">
+                <path d="M-1-48-10-33H8Z"/><circle cx="34" cy="-5" r="8"/>
+                <rect x="-43" y="-12" width="14" height="14" rx="1.5"/>
+                <path d="M-8 22 6 36M6 22-8 36"/>
+              </g>
+            </g>
+            <use href="#analog" x="-65" y="26"/><use href="#analog" x="65" y="26"/>
+            <rect x="-10" y="23" width="20" height="5" rx="2.5" fill="#ff7116"/>
+          </g>
+          <g filter="url(#softShadow)">
+            <use href="#coin" transform="translate(106 105) rotate(-26) scale(.84 1.02)"/>
+            <use href="#coin" transform="translate(559 308) rotate(28) scale(.66 .9)"/>
+            <use href="#gem" transform="translate(479 60) rotate(17) scale(.64)"/>
+            <use href="#gem" transform="translate(131 327) rotate(-14) scale(.92)"/>
+          </g>
+          <g fill="#ff8315"><use href="#spark" transform="translate(59 237) rotate(-8) scale(.93)"/><use href="#spark" transform="translate(610 150) rotate(13) scale(1.1)"/><use href="#spark" transform="translate(399 360) scale(.72)"/></g>
+          <g fill="white"><use href="#spark" transform="translate(236 79) scale(.85)"/><use href="#spark" transform="translate(604 238) scale(.9)"/><use href="#spark" transform="translate(148 290) scale(.8)"/><use href="#spark" transform="translate(527 278) scale(.92)"/></g>
+        </svg>

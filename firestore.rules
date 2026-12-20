@@ -1,0 +1,157 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth!=null && request.auth.token.email_verified==true && request.auth.token.firebase.sign_in_provider=='google.com';}
+  function uid(){return request.auth.uid;}
+  function user(id){return get(/databases/$(database)/documents/users/$(id)).data;}
+  function item(id){return get(/databases/$(database)/documents/products/$(id)).data;}
+  function cfg(){return get(/databases/$(database)/documents/settings/site).data;}
+  function hasCfg(){return exists(/databases/$(database)/documents/settings/site);}
+  function now(){return request.time.toMillis();}
+  function recent(t){return t is int && t>=now()-300000 && t<=now()+300000;}
+  function me(id){return signed() && uid()==id;}
+  function eligible(){return signed() && request.auth.token.email=='zevinchid@gmail.com';}
+  function active(){return signed() && user(uid()).blocked==false;}
+  function dev(){return eligible() && user(uid()).role=='developer';}
+  function staff(){return active() && (user(uid()).role=='admin'||dev());}
+  function open(section){return !hasCfg() || cfg().maintenance=='off' || (cfg().maintenance!='all' && cfg().maintenance!=section) || (cfg().until>0 && cfg().until<=now()) || dev();}
+  function change(keys){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);}
+  function str(s,max){return s is string && s.size()<=max;}
+  function text(s,max){return str(s,max)&&s.size()>0;}
+  function img(s){return str(s,140000) && (s==''||s.matches('data:image/webp;base64,[a-zA-Z0-9+/=]+')||s.matches('https://[a-z0-9.-]+[.]googleusercontent[.]com/.*'));}
+  function nameOk(n){return n is string && n.matches('[a-z0-9_][a-z0-9._]{2,19}') && !(n in ['admin','developer','lootin','official','ranzzyidz','owner','support','moderator']);}
+  function reserved(n){return getAfter(/databases/$(database)/documents/handles/$(n)).data.uid==uid();}
+  // The private eligibility check exposes neither the e-mail nor a list of owners.
+  match /bootstrap/owner {allow get: if eligible();}
+  match /handles/{handle}{
+   allow get: if signed();
+   allow create: if signed() && (nameOk(handle)||(eligible()&&handle=='ranzzyidz'))
+    &&request.resource.data.keys().hasOnly(['uid'])&&request.resource.data.uid==uid()
+    &&getAfter(/databases/$(database)/documents/users/$(uid())).data.handle==handle;
+   allow delete: if me(resource.data.uid)&&getAfter(/databases/$(database)/documents/users/$(uid())).data.handle!=handle;
+  }
+  match /users/{id}{
+   function valid(d){return d.keys().hasOnly(['name','handle','photo','banner','bio','role','verified','seller','blocked','shop','badges','joined','changed','active']) &&
+     text(d.name,40)&&img(d.photo)&&img(d.banner)&&str(d.bio,240)&&str(d.shop,40)&&d.badges is list&&d.badges.size()<=8&&d.seller is bool&&d.blocked is bool&&d.verified is bool&&d.active is int;}
+   function createProfile(d){return valid(d)&&recent(d.joined)&&recent(d.changed)&&recent(d.active)&&!d.blocked&&reserved(d.handle)&&d.badges.size()==0&&
+    ((eligible()&&d.handle=='ranzzyidz'&&d.role=='developer'&&d.verified&&d.seller)
+     ||(!eligible()&&nameOk(d.handle)&&d.role=='member'&&!d.verified&&!d.seller&&d.shop==''));}
+   function editProfile(d){return change(['name','bio','photo','banner','active','handle','changed'])&&
+    (d.active==resource.data.active||recent(d.active))&&
+    ((d.handle==resource.data.handle&&d.changed==resource.data.changed)||
+     (resource.data.role!='developer'&&nameOk(d.handle)&&reserved(d.handle)&&recent(d.changed)&&now()>=resource.data.changed+1209600000&&!existsAfter(/databases/$(database)/documents/handles/$(resource.data.handle))));}
+   allow read: if true;
+   allow create: if me(id)&&createProfile(request.resource.data);
+   allow update: if valid(request.resource.data)&&(
+    (me(id)&&active()&&editProfile(request.resource.data))
+    ||(resource.data.role!='developer' && (
+     (dev()&&change(['role','verified','seller','shop','blocked','badges'])&&request.resource.data.role in ['member','admin'])
+      ||(staff()&&resource.data.role=='member'&&change(['seller','shop','blocked'])))));
+  }
+  match /personal/{id}{
+   allow read: if me(id);
+   allow write: if me(id)&&active()&&request.resource.data.keys().hasOnly(['favorites','seen','blocked','watch','cart'])
+    &&request.resource.data.get('cart',[]) is list && request.resource.data.get('cart',[]).size()<=60;
+  }
+  match /applications/{id}{
+   function valid(d){return d.keys().hasOnly(['name','description','logo','games','category','status','reason','created'])&&
+     d.status=='pending'&&d.reason==''&&text(d.name,40)&&text(d.description,500)&&img(d.logo)&&text(d.games,120)&&text(d.category,40)&&recent(d.created);}
+   function submit(){return me(id)&&active()&&!user(id).seller&&open('seller')&&(!hasCfg()||cfg().sellers)&&valid(request.resource.data);}
+   allow read: if me(id)||staff()||resource.data.status=='approved';
+   allow create: if submit();
+   allow update: if (resource.data.status=='rejected'&&submit()) || (staff()&&change(['status','reason','updated'])&&recent(request.resource.data.updated)&&request.resource.data.status in ['approved','rejected']&&str(request.resource.data.reason,240));
+  }
+  match /settings/site {allow read: if true; allow write: if dev();}
+  match /games/{game} {allow read: if true; allow write: if staff();}
+  match /vouchers/{code} {allow get: if active(); allow list: if staff(); allow write: if staff();}
+  match /logs/{id}{allow read: if staff(); allow create: if staff()&&request.resource.data.by==uid()&&recent(request.resource.data.time)&&text(request.resource.data.event,240);}
+  match /reports/{id}{
+   allow read: if staff()||me(resource.data.uid);
+   allow create: if active()&&me(request.resource.data.uid)&&request.resource.data.resolved==false&&text(request.resource.data.body,800)&&text(request.resource.data.target,150)&&recent(request.resource.data.created);
+   allow update: if staff()&&change(['resolved'])&&request.resource.data.resolved is bool;
+  }
+  function variant(v,s){return v.keys().hasOnly(['name','price'])&&text(v.name,48)&&v.price is int&&v.price>=100&&v.price<=99999999&&v.price>s;}
+  function variants(v,s){return v is list&&v.size()>=1&&v.size()<=5&&variant(v[0],s)&&(v.size()<2||variant(v[1],s))&&(v.size()<3||variant(v[2],s))&&(v.size()<4||variant(v[3],s))&&(v.size()<5||variant(v[4],s));}
+  function validProduct(d){
+   return d.keys().hasOnly(['title','game','category','images','description','instant','delivery','stock','variants','status','reason','seller','sale','until','updated','deleted','reservation'])
+    &&text(d.title,72)&&text(d.game,90)&&exists(/databases/$(database)/documents/games/$(d.game))
+    &&d.category in ['Top up','Voucher','Akun game','Item game','Jasa joki']&&text(d.description,1600)&&d.instant is bool&&text(d.delivery,64)
+    &&d.images is list&&d.images.size()<=3&&(d.images.size()<1||img(d.images[0]))&&(d.images.size()<2||img(d.images[1]))&&(d.images.size()<3||img(d.images[2]))
+    &&d.stock is int&&d.stock>=0&&d.stock<=999999&&d.sale is int&&d.sale>=0&&d.until is int&&variants(d.variants,d.sale)&&str(d.reason,240)&&recent(d.updated)
+    &&(d.status!='trash'||recent(d.deleted))&&d.status in ['draft','pending','archive','live','trash','rejected'];
+  }
+  function sellerWrite(d){return me(d.seller)&&active()&&open('seller')&&user(uid()).seller&&d.reason==''&&
+   (d.status in ['draft','pending','archive','trash']||(d.status=='live'&&user(uid()).verified));}
+  match /products/{id}{
+   function reserve(d){
+    let order=/databases/$(database)/documents/orders/$(d.reservation);
+    let after=getAfter(order).data;
+    return active()&&change(['stock','reservation'])&&!exists(order)&&after.pid==id&&after.buyer==uid()&&d.stock==resource.data.stock-after.quantity&&d.stock>=0;
+   }
+   allow read: if resource.data.status=='live'||me(resource.data.seller)||staff();
+   allow create: if !('reservation' in request.resource.data)&&(sellerWrite(request.resource.data)||(staff()&&me(request.resource.data.seller)))&&validProduct(request.resource.data);
+   allow update: if (active()&&change(['stock','reservation'])&&reserve(request.resource.data))||
+    (request.resource.data.get('reservation','')==resource.data.get('reservation','')&&request.resource.data.seller==resource.data.seller && (staff()||sellerWrite(request.resource.data))&&validProduct(request.resource.data)
+      &&(resource.data.status!='trash'||resource.data.deleted+2592000000>now()));
+   allow delete: if staff()&&resource.data.status=='trash'&&resource.data.deleted+2592000000<=now();
+  }
+  function promo(p){return p.until>now() && (!hasCfg()||cfg().flash)?p.sale:0;}
+  function reduction(code){
+   let v=get(/databases/$(database)/documents/vouchers/$(code)).data;
+   return v.until>now()?v.amount:-1;
+  }
+  match /orders/{id}{
+   function orderOk(d){
+    let p=item(d.pid);
+    let v=p.variants[d.index];
+    let off=d.coupon==''?0:reduction(d.coupon);
+    let amount=(v.price-promo(p))*d.quantity-off;
+    return d.keys().hasOnly(['pid','index','quantity','buyer','seller','title','variant','destination','amount','method','coupon','status','created','updated'])
+     &&p.status=='live'&&!user(p.seller).blocked&&(user(p.seller).seller||user(p.seller).role!='member')&&d.buyer==uid()&&d.seller==p.seller&&uid()!=d.seller
+     &&d.pid is string&&d.pid.matches('[a-zA-Z0-9_-]+')&&str(d.coupon,40)&&d.amount is int&&d.title==p.title&&d.variant==v.name&&d.index is int&&d.index>=0&&d.quantity is int&&d.quantity>0&&d.quantity<=99&&d.quantity<=p.stock
+     &&off>=0&&d.amount==(amount<0?0:amount)&&text(d.destination,80)&&d.method in ['QRIS','E-wallet','Transfer bank','Minimarket']
+     &&d.status=='pending'&&recent(d.created)&&d.updated==d.created&&p.get('reservation','')!=id&&getAfter(/databases/$(database)/documents/products/$(d.pid)).data.reservation==id;
+   }
+   function transition(old,n){return
+    (me(old.seller)&&((old.status=='pending'&&n=='processing')||(old.status=='processing'&&n=='sent')))||
+    (me(old.buyer)&&((old.status=='sent'&&n=='complete')||(old.status in ['pending','processing','sent']&&n=='dispute')))||
+    (staff()&&old.status=='dispute'&&n in ['cancelled','sent']);}
+   allow read: if me(resource.data.buyer)||me(resource.data.seller)||staff();
+   allow create: if active()&&open('checkout')&&orderOk(request.resource.data);
+   allow update: if active()&&change(['status','updated'])&&recent(request.resource.data.updated)&&transition(resource.data,request.resource.data.status)
+    &&(request.resource.data.status!='complete'||existsAfter(/databases/$(database)/documents/receipts/$(id)));
+  }
+  match /receipts/{id}{
+   function validReceipt(d){
+    let o=getAfter(/databases/$(database)/documents/orders/$(id)).data;
+    return o.status=='complete'&&o.buyer==uid()&&d.keys().hasOnly(['pid','seller','quantity','time'])
+      &&d.pid==o.pid&&d.seller==o.seller&&d.quantity==o.quantity&&recent(d.time);
+   }
+   allow read: if true;
+   allow create: if active()&&validReceipt(request.resource.data);
+  }
+  match /reviews/{id}{
+   function review(d){
+    let o=get(/databases/$(database)/documents/orders/$(id)).data;
+    return d.keys().hasOnly(['pid','seller','buyer','score','text','created'])&&o.status=='complete'&&o.buyer==uid()&&d.buyer==uid()&&d.seller==o.seller&&d.pid==o.pid&&d.score is int&&d.score>=1&&d.score<=5&&text(d.text,500)&&recent(d.created);
+   }
+   allow read: if true;
+   allow create: if active()&&review(request.resource.data);
+   allow delete: if staff();
+  }
+  function permits(id,who){return !exists(/databases/$(database)/documents/personal/$(id))||!(who in get(/databases/$(database)/documents/personal/$(id)).data.get('blocked',[]));}
+  function talk(m){return active()&&m is list&&uid() in m&&m.size()==2&&m[0]!=m[1]&&!user(m[0]).blocked&&!user(m[1]).blocked&&(!hasCfg()||cfg().chat)&&permits(m[0],m[1])&&permits(m[1],m[0]);}
+  match /rooms/{id}{
+   function safe(d){return d.keys().hasOnly(['members','read','typing','updated','last','from'])&&str(d.last,500)&&d.read is map&&d.typing is map;}
+   allow read: if signed()&&uid() in resource.data.members;
+   allow create: if talk(request.resource.data.members)&&safe(request.resource.data)&&request.resource.data.from==uid()&&recent(request.resource.data.updated)&&request.resource.data.read.keys().hasOnly([uid()])&&request.resource.data.typing.keys().hasOnly([uid()]);
+   allow update: if talk(resource.data.members)&&safe(request.resource.data)&&request.resource.data.members==resource.data.members&&
+    request.resource.data.read.diff(resource.data.read).affectedKeys().hasOnly([uid()])&&request.resource.data.typing.diff(resource.data.typing).affectedKeys().hasOnly([uid()])&&
+    (change(['typing','read'])||(request.resource.data.from==uid()&&recent(request.resource.data.updated)));
+   match /messages/{msg}{
+    allow read: if signed()&&uid() in get(/databases/$(database)/documents/rooms/$(id)).data.members;
+    allow create: if talk(getAfter(/databases/$(database)/documents/rooms/$(id)).data.members)&&request.resource.data.from==uid()&&text(request.resource.data.body,500)&&str(request.resource.data.pid,150)&&recent(request.resource.data.time);
+   }
+  }
+ }
+}

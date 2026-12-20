@@ -155,3 +155,12 @@ vite.config.ts.timestamp-*
 .nx/cache
 .nx/workspace-data
 .nx/migrate-runs
+
+.firebase/
+.openai/
+.env*
+!.env.example
+*.local
+*serviceAccount*.json
+*adminsdk*.json
+public/firebase-config.json
