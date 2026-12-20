@@ -91,13 +91,14 @@
               <path d="M-116 54Q-154 88-170 118Q-165 76-116 54" fill="#a63100" opacity=".28"/>
             </g>
             <pattern id="holes" width="7" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.45" fill="#88776c"/></pattern>
+            <clipPath id="bounds"><path d="M0 0H660V454H175L0 315Z"/></clipPath>
           </defs>
           <g fill="none" stroke="white" stroke-width="1.6">
-            <ellipse rx="322" ry="110" cx="333" cy="236" transform="rotate(-18 333 236)" opacity=".8"/>
-            <ellipse rx="292" ry="138" cx="340" cy="222" transform="rotate(22 340 222)" opacity=".55" stroke-dasharray="5 7"/>
+            <path d="M639.2402 136.4965a322 110 -18 1 1 -612.4804 199.0069a322 110 -18 1 1 612.4804 -199.0069Z" opacity=".8"/>
+            <path d="M610.7377 331.3851a292 138 22 1 1 -541.4754 -218.7703a292 138 22 1 1 541.4754 218.7703Z" opacity=".55" stroke-dasharray="5 7"/>
           </g>
           <ellipse cx="340" cy="397" rx="186" ry="20" fill="#bf5100" opacity=".23" filter="url(#blur)"/>
-          <g transform="translate(338 208) rotate(-14) scale(1 .96)" filter="url(#bodyShadow)">
+          <g clip-path="url(#bounds)"><g filter="url(#bodyShadow)"><g transform="translate(338 208) rotate(-14) scale(1 .96)">
             <g fill="url(#rubber)">
               <rect x="-175" y="-113" width="98" height="54" rx="20" transform="rotate(-11 -126 -86)"/>
               <rect x="77" y="-113" width="98" height="54" rx="20" transform="rotate(11 126 -86)"/>
@@ -136,7 +137,7 @@
             </g>
             <use href="#analog" x="-65" y="26"/><use href="#analog" x="65" y="26"/>
             <rect x="-10" y="23" width="20" height="5" rx="2.5" fill="#ff7116"/>
-          </g>
+          </g></g></g>
           <g filter="url(#softShadow)">
             <use href="#coin" transform="translate(106 105) rotate(-26) scale(.84 1.02)"/>
             <use href="#coin" transform="translate(559 308) rotate(28) scale(.66 .9)"/>

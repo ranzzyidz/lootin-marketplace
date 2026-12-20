@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { getDoc, updateDoc, setDoc } from "firebase/firestore";
 import { Trash2 } from "lucide-react";
-import { checkout, ref, commit } from "./cloud";
+import { checkout } from "./checkout";
+import { db, ref, commit } from "./cloud";
 import { statusLabel, useApp } from "./store";
 import {
   lineTotal,
@@ -145,7 +146,8 @@ export default function Commerce() {
     [voucher, apply] = useState<Voucher>(),
     [code, write] = useState(""),
     [selected, pick] = useState(cart.slice(0, 3).map((l) => l.pid));
-  const [sales, setSales] = useState(false);
+  const [fallbackKey] = useState(() => crypto.randomUUID());
+  const sales = new URLSearchParams(loc.search).get("tab") === "sales";
   if (loc.pathname === "/orders") {
     const mine = orders.filter((o) => o[sales ? "seller" : "buyer"] === uid);
     return (
@@ -155,7 +157,9 @@ export default function Commerce() {
             <button
               key={t}
               aria-pressed={sales === !!i}
-              onClick={() => setSales(!!i)}
+              onClick={() =>
+                nav(i ? "/orders?tab=sales" : "/orders", { replace: true })
+              }
             >
               {t}
             </button>
@@ -222,17 +226,20 @@ export default function Commerce() {
           const read = data(e);
           if (bad) return;
           if (!pay) {
-            nav("/checkout", { state: { ids } });
+            nav("/checkout", { state: { ids, attempt: crypto.randomUUID() } });
             return;
           }
           run(async () => {
             await checkout(
+              db,
+              uid,
               rows,
               Object.fromEntries(rows.map((l) => [l.pid, read(l.pid)])),
               method,
               amounts,
               voucher?.id || "",
               !direct,
+              loc.state?.attempt ?? fallbackKey,
             );
             nav("/orders", { replace: true });
           }, "Pesanan simulasi dibuat");

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { Send } from "lucide-react";
-import { updateDoc } from "firebase/firestore";
+import { updateDoc, serverTimestamp } from "firebase/firestore";
 import { useApp, useRows } from "./store";
 import { Empty, Page, Avatar, Identity } from "./ui";
 import { commit, fresh, ref } from "./cloud";
@@ -30,9 +30,15 @@ export default function Chat() {
   const other = person(
     existing?.members.find((s) => s !== uid) || q.get("to") || "",
   );
+  const [size, expand] = useState(50);
+  const [sentAt, sent] = useState(0);
+  const wait = Math.max(0, Math.ceil((sentAt + 2000 - now) / 1000));
+  const anchor = useRef(0);
   const messages = useRows<Message>(
     "rooms/" + existing?.id + "/messages",
     !!existing,
+    undefined,
+    ["time", size],
   );
   const [body, set] = useState(""),
     last = useRef(0),
@@ -41,6 +47,8 @@ export default function Chat() {
   const pid = q.get("pid") || "";
   useEffect(() => {
     set("");
+    expand(50);
+    anchor.current = 0;
   }, [roomId]);
   useEffect(() => {
     if (
@@ -54,8 +62,11 @@ export default function Chat() {
       }).catch(() => {});
   }, [existing?.id, existing?.updated, blocked]);
   useEffect(() => {
-    if (feed.current) feed.current.scrollTop = feed.current.scrollHeight;
-  }, [messages.items.length]);
+    const box = feed.current;
+    if (!box || messages.loading) return;
+    box.scrollTop = box.scrollHeight - anchor.current;
+    anchor.current = 0;
+  }, [messages.items[0]?.id, messages.loading]);
   if (!cfg.chat) return <Empty title="Chat sedang dinonaktifkan" />;
   return (
     <Page title="Pesan">
@@ -105,32 +116,46 @@ export default function Chat() {
               <ReportButton target={"user/" + other.handle} />
             </div>
             <div ref={feed} className="messages">
-              {messages.items
-                .sort((a, b) => a.time - b.time)
-                .map((m) => (
-                  <div
-                    key={m.id}
-                    className={"bubble " + (m.from === uid ? "mine" : "")}
-                  >
-                    {m.pid && (
-                      <Link className="accent block" to={"/product/" + m.pid}>
-                        {listing(m.pid)?.title || "Lihat produk"}
-                      </Link>
-                    )}
-                    {m.body}
-                    <small>
-                      {new Date(m.time).toLocaleTimeString("id-ID", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                      {m.from === uid &&
-                      existing &&
-                      (existing.read[other.id] || 0) >= m.time
-                        ? " · Dibaca"
-                        : ""}
-                    </small>
-                  </div>
-                ))}
+              {messages.error && <p role="alert">{messages.error}</p>}
+              {messages.loading && (
+                <small role="status">Mengambil pesan…</small>
+              )}
+              {messages.items.length === size && (
+                <button
+                  className="outline"
+                  onClick={() => {
+                    const box = feed.current!;
+                    anchor.current = box.scrollHeight - box.scrollTop;
+                    expand((n) => n + 50);
+                  }}
+                >
+                  Pesan sebelumnya
+                </button>
+              )}
+              {[...messages.items].reverse().map((m) => (
+                <div
+                  key={m.id}
+                  className={"bubble " + (m.from === uid ? "mine" : "")}
+                >
+                  {m.pid && (
+                    <Link className="accent block" to={"/product/" + m.pid}>
+                      {listing(m.pid)?.title || "Lihat produk"}
+                    </Link>
+                  )}
+                  {m.body}
+                  <small>
+                    {new Date(m.time).toLocaleTimeString("id-ID", {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                    {m.from === uid &&
+                    existing &&
+                    (existing.read[other.id] || 0) >= m.time
+                      ? " · Dibaca"
+                      : ""}
+                  </small>
+                </div>
+              ))}
             </div>
             {existing && now - existing.typing[other.id] < 4000 && (
               <small>Mengetik…</small>
@@ -143,13 +168,19 @@ export default function Chat() {
                 className="row"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  if (!body.trim()) return;
+                  if (!body.trim() || wait || saving) return;
                   run(async () => {
                     const room = existing
                       ? ref("rooms/" + existing.id)
                       : fresh("rooms");
                     const t = Date.now(),
-                      patch = { last: body.trim(), updated: t, from: uid };
+                      msg = fresh(room.path + "/messages"),
+                      patch = {
+                        last: body.trim(),
+                        lastId: msg.id,
+                        updated: t,
+                        from: uid,
+                      };
                     await commit((b) => {
                       if (existing)
                         b.update(room, {
@@ -164,13 +195,19 @@ export default function Chat() {
                           read: { [uid]: t },
                           typing: {},
                         });
-                      b.set(fresh(room.path + "/messages"), {
+                      b.set(ref("chatLimits/" + uid), {
+                        at: serverTimestamp(),
+                        room: room.id,
+                        message: msg.id,
+                      });
+                      b.set(msg, {
                         body: body.trim(),
                         from: uid,
                         time: t,
                         pid,
                       });
                     });
+                    sent(Date.now());
                     set("");
                     if (roomId !== room.id || pid)
                       nav("/messages/" + room.id, { replace: true });
@@ -182,6 +219,7 @@ export default function Chat() {
                   aria-label="Isi pesan"
                   maxLength={500}
                   placeholder="Tulis pesan…"
+                  readOnly={saving}
                   value={body}
                   onChange={(e) => {
                     set(e.target.value);
@@ -196,9 +234,9 @@ export default function Chat() {
                 <button
                   className="primary"
                   aria-label="Kirim pesan"
-                  disabled={!body.trim() || saving}
+                  disabled={!body.trim() || saving || wait > 0}
                 >
-                  <Send />
+                  {wait ? <span>{wait} dtk</span> : <Send />}
                 </button>
               </form>
             )}

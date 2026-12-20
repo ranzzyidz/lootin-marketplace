@@ -17,7 +17,7 @@ service cloud.firestore {
   function open(section){return !hasCfg() || cfg().maintenance=='off' || (cfg().maintenance!='all' && cfg().maintenance!=section) || (cfg().until>0 && cfg().until<=now()) || dev();}
   function change(keys){return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);}
   function str(s,max){return s is string && s.size()<=max;}
-  function text(s,max){return str(s,max)&&s.size()>0;}
+  function text(s,max){return str(s,max)&&s.trim().size()>0;}
   function img(s){return str(s,140000) && (s==''||s.matches('data:image/webp;base64,[a-zA-Z0-9+/=]+')||s.matches('https://[a-z0-9.-]+[.]googleusercontent[.]com/.*'));}
   function nameOk(n){return n is string && n.matches('[a-z0-9_][a-z0-9._]{2,19}') && !(n in ['admin','developer','lootin','official','ranzzyidz','owner','support','moderator']);}
   function reserved(n){return getAfter(/databases/$(database)/documents/handles/$(n)).data.uid==uid();}
@@ -51,7 +51,9 @@ service cloud.firestore {
   match /personal/{id}{
    allow read: if me(id);
    allow write: if me(id)&&active()&&request.resource.data.keys().hasOnly(['favorites','seen','blocked','watch','cart'])
-    &&request.resource.data.get('cart',[]) is list && request.resource.data.get('cart',[]).size()<=60;
+    &&request.resource.data.get('cart',[]) is list && request.resource.data.get('cart',[]).size()<=60
+    &&request.resource.data.get('blocked',[]) is list && request.resource.data.get('favorites',[]) is list
+    &&request.resource.data.get('watch',{}) is map && request.resource.data.get('seen',0) is int;
   }
   match /applications/{id}{
    function valid(d){return d.keys().hasOnly(['name','description','logo','games','category','status','reason','created'])&&
@@ -64,16 +66,16 @@ service cloud.firestore {
   match /settings/site {allow read: if true; allow write: if dev();}
   match /games/{game} {allow read: if true; allow write: if staff();}
   match /vouchers/{code} {allow get: if active(); allow list: if staff(); allow write: if staff();}
-  match /logs/{id}{allow read: if staff(); allow create: if staff()&&request.resource.data.by==uid()&&recent(request.resource.data.time)&&text(request.resource.data.event,240);}
+  match /logs/{id}{allow read: if staff(); allow create: if staff()&&request.resource.data.keys().hasOnly(['event','by','time'])&&request.resource.data.by==uid()&&recent(request.resource.data.time)&&text(request.resource.data.event,240);}
   match /reports/{id}{
    allow read: if staff()||me(resource.data.uid);
-   allow create: if active()&&me(request.resource.data.uid)&&request.resource.data.resolved==false&&text(request.resource.data.body,800)&&text(request.resource.data.target,150)&&recent(request.resource.data.created);
+   allow create: if active()&&request.resource.data.keys().hasOnly(['uid','target','body','created','resolved'])&&me(request.resource.data.uid)&&request.resource.data.resolved==false&&text(request.resource.data.body,800)&&text(request.resource.data.target,150)&&recent(request.resource.data.created);
    allow update: if staff()&&change(['resolved'])&&request.resource.data.resolved is bool;
   }
   function variant(v,s){return v.keys().hasOnly(['name','price'])&&text(v.name,48)&&v.price is int&&v.price>=100&&v.price<=99999999&&v.price>s;}
   function variants(v,s){return v is list&&v.size()>=1&&v.size()<=5&&variant(v[0],s)&&(v.size()<2||variant(v[1],s))&&(v.size()<3||variant(v[2],s))&&(v.size()<4||variant(v[3],s))&&(v.size()<5||variant(v[4],s));}
   function validProduct(d){
-   return d.keys().hasOnly(['title','game','category','images','description','instant','delivery','stock','variants','status','reason','seller','sale','until','updated','deleted','reservation'])
+   return d.keys().hasOnly(['title','game','category','images','description','instant','delivery','stock','variants','status','reason','seller','sale','until','updated','deleted','reservation','returned'])
     &&text(d.title,72)&&text(d.game,90)&&exists(/databases/$(database)/documents/games/$(d.game))
     &&d.category in ['Top up','Voucher','Akun game','Item game','Jasa joki']&&text(d.description,1600)&&d.instant is bool&&text(d.delivery,64)
     &&d.images is list&&d.images.size()<=3&&(d.images.size()<1||img(d.images[0]))&&(d.images.size()<2||img(d.images[1]))&&(d.images.size()<3||img(d.images[2]))
@@ -83,16 +85,27 @@ service cloud.firestore {
   function sellerWrite(d){return me(d.seller)&&active()&&open('seller')&&user(uid()).seller&&d.reason==''&&
    (d.status in ['draft','pending','archive','trash']||(d.status=='live'&&user(uid()).verified));}
   match /products/{id}{
+   function restore(d){
+    let order=/databases/$(database)/documents/orders/$(d.returned);
+    let old=get(order).data;
+    return staff() && old.pid==id && old.status=='dispute' && getAfter(order).data.status=='cancelled'
+      && d.stock is int && d.stock==resource.data.stock+old.quantity;
+   }
    function reserve(d){
     let order=/databases/$(database)/documents/orders/$(d.reservation);
     let after=getAfter(order).data;
     return active()&&change(['stock','reservation'])&&!exists(order)&&after.pid==id&&after.buyer==uid()&&d.stock==resource.data.stock-after.quantity&&d.stock>=0;
    }
    allow read: if resource.data.status=='live'||me(resource.data.seller)||staff();
-   allow create: if !('reservation' in request.resource.data)&&(sellerWrite(request.resource.data)||(staff()&&me(request.resource.data.seller)))&&validProduct(request.resource.data);
-   allow update: if (active()&&change(['stock','reservation'])&&reserve(request.resource.data))||
-    (request.resource.data.get('reservation','')==resource.data.get('reservation','')&&request.resource.data.seller==resource.data.seller && (staff()||sellerWrite(request.resource.data))&&validProduct(request.resource.data)
-      &&(resource.data.status!='trash'||resource.data.deleted+2592000000>now()));
+   allow create: if !request.resource.data.keys().hasAny(['reservation','returned'])&&(sellerWrite(request.resource.data)||(staff()&&me(request.resource.data.seller)))&&validProduct(request.resource.data);
+   function updateProduct(d){
+    let changes=d.diff(resource.data).affectedKeys();
+    return changes.hasAny(['reservation']) ? reserve(d) :
+      changes.hasAny(['returned']) ? (change(['stock','returned'])&&restore(d)) :
+      (d.seller==resource.data.seller && (staff()||sellerWrite(d)) && validProduct(d)
+        && (resource.data.status!='trash'||resource.data.deleted+2592000000>now()));
+   }
+   allow update: if updateProduct(request.resource.data);
    allow delete: if staff()&&resource.data.status=='trash'&&resource.data.deleted+2592000000<=now();
   }
   function promo(p){return p.until>now() && (!hasCfg()||cfg().flash)?p.sale:0;}
@@ -100,7 +113,29 @@ service cloud.firestore {
    let v=get(/databases/$(database)/documents/vouchers/$(code)).data;
    return v.until>now()?v.amount:-1;
   }
+  // The server clock, shared across tabs and devices, sets each write window.
+  function cooldown(seconds){
+   return request.resource.data.at==request.time &&
+    (resource==null || request.time>=resource.data.at+duration.value(seconds,'s'));
+  }
+  match /checkoutLimits/{id}{
+   allow get: if me(id);
+   allow create,update: if me(id)&&cooldown(5)&&request.resource.data.keys().hasOnly(['at','ids'])
+     &&request.resource.data.ids is list&&request.resource.data.ids.size() in [1,2,3];
+  }
+  match /chatLimits/{id}{
+   allow create,update: if me(id)&&cooldown(2)&&request.resource.data.keys().hasOnly(['at','room','message'])
+     &&text(request.resource.data.room,128)&&text(request.resource.data.message,128);
+  }
   match /orders/{id}{
+   function currentCheckout(d){
+    let batch=getAfter(/databases/$(database)/documents/checkoutLimits/$(uid())).data;
+    return batch.at==request.time && id in batch.ids && (d.coupon==''||batch.ids.size()==1);
+   }
+   function returned(o){
+    let p=getAfter(/databases/$(database)/documents/products/$(o.pid)).data;
+    return p.returned==id && p.stock==item(o.pid).stock+o.quantity;
+   }
    function orderOk(d){
     let p=item(d.pid);
     let v=p.variants[d.index];
@@ -108,7 +143,7 @@ service cloud.firestore {
     let amount=(v.price-promo(p))*d.quantity-off;
     return d.keys().hasOnly(['pid','index','quantity','buyer','seller','title','variant','destination','amount','method','coupon','status','created','updated'])
      &&p.status=='live'&&!user(p.seller).blocked&&(user(p.seller).seller||user(p.seller).role!='member')&&d.buyer==uid()&&d.seller==p.seller&&uid()!=d.seller
-     &&d.pid is string&&d.pid.matches('[a-zA-Z0-9_-]+')&&str(d.coupon,40)&&d.amount is int&&d.title==p.title&&d.variant==v.name&&d.index is int&&d.index>=0&&d.quantity is int&&d.quantity>0&&d.quantity<=99&&d.quantity<=p.stock
+     &&d.pid is string&&d.pid.matches('[a-zA-Z0-9_-]+')&&(d.coupon==''||d.coupon.matches('[A-Z0-9_-]{3,20}'))&&d.amount is int&&d.title==p.title&&d.variant==v.name&&d.index is int&&d.index>=0&&d.quantity is int&&d.quantity>0&&d.quantity<=99&&d.quantity<=p.stock
      &&off>=0&&d.amount==(amount<0?0:amount)&&text(d.destination,80)&&d.method in ['QRIS','E-wallet','Transfer bank','Minimarket']
      &&d.status=='pending'&&recent(d.created)&&d.updated==d.created&&p.get('reservation','')!=id&&getAfter(/databases/$(database)/documents/products/$(d.pid)).data.reservation==id;
    }
@@ -117,8 +152,9 @@ service cloud.firestore {
     (me(old.buyer)&&((old.status=='sent'&&n=='complete')||(old.status in ['pending','processing','sent']&&n=='dispute')))||
     (staff()&&old.status=='dispute'&&n in ['cancelled','sent']);}
    allow read: if me(resource.data.buyer)||me(resource.data.seller)||staff();
-   allow create: if active()&&open('checkout')&&orderOk(request.resource.data);
+   allow create: if active()&&open('checkout')&&currentCheckout(request.resource.data)&&orderOk(request.resource.data);
    allow update: if active()&&change(['status','updated'])&&recent(request.resource.data.updated)&&transition(resource.data,request.resource.data.status)
+    &&(request.resource.data.status!='cancelled'||returned(resource.data))
     &&(request.resource.data.status!='complete'||existsAfter(/databases/$(database)/documents/receipts/$(id)));
   }
   match /receipts/{id}{
@@ -142,15 +178,33 @@ service cloud.firestore {
   function permits(id,who){return !exists(/databases/$(database)/documents/personal/$(id))||!(who in get(/databases/$(database)/documents/personal/$(id)).data.get('blocked',[]));}
   function talk(m){return active()&&m is list&&uid() in m&&m.size()==2&&m[0]!=m[1]&&!user(m[0]).blocked&&!user(m[1]).blocked&&(!hasCfg()||cfg().chat)&&permits(m[0],m[1])&&permits(m[1],m[0]);}
   match /rooms/{id}{
-   function safe(d){return d.keys().hasOnly(['members','read','typing','updated','last','from'])&&str(d.last,500)&&d.read is map&&d.typing is map;}
+   function safe(d){
+    return d.keys().hasOnly(['members','read','typing','updated','last','from','lastId'])
+     && d.read is map && d.typing is map && d.read.get(uid(),0) is int && d.typing.get(uid(),0) is int;
+   }
+   function sent(d){
+    let path=/databases/$(database)/documents/rooms/$(id)/messages/$(d.lastId);
+    let message=getAfter(path).data;
+    return d.from==uid() && !exists(path) && message.from==uid()
+     && message.body==d.last && message.time==d.updated;
+   }
    allow read: if signed()&&uid() in resource.data.members;
-   allow create: if talk(request.resource.data.members)&&safe(request.resource.data)&&request.resource.data.from==uid()&&recent(request.resource.data.updated)&&request.resource.data.read.keys().hasOnly([uid()])&&request.resource.data.typing.keys().hasOnly([uid()]);
+   allow create: if talk(request.resource.data.members)&&safe(request.resource.data)&&sent(request.resource.data)
+    &&request.resource.data.read.keys().hasOnly([uid()])&&request.resource.data.typing.keys().hasOnly([uid()]);
    allow update: if talk(resource.data.members)&&safe(request.resource.data)&&request.resource.data.members==resource.data.members&&
     request.resource.data.read.diff(resource.data.read).affectedKeys().hasOnly([uid()])&&request.resource.data.typing.diff(resource.data.typing).affectedKeys().hasOnly([uid()])&&
-    (change(['typing','read'])||(request.resource.data.from==uid()&&recent(request.resource.data.updated)));
+    (change(['typing','read'])||sent(request.resource.data));
    match /messages/{msg}{
+    function paired(d){
+     let guard=getAfter(/databases/$(database)/documents/chatLimits/$(uid())).data;
+     let room=getAfter(/databases/$(database)/documents/rooms/$(id)).data;
+     return guard.at==request.time && guard.room==id && guard.message==msg
+       && uid() in room.members && room.lastId==msg && room.from==uid() && room.updated==d.time && room.last==d.body;
+    }
     allow read: if signed()&&uid() in get(/databases/$(database)/documents/rooms/$(id)).data.members;
-    allow create: if talk(getAfter(/databases/$(database)/documents/rooms/$(id)).data.members)&&request.resource.data.from==uid()&&text(request.resource.data.body,500)&&str(request.resource.data.pid,150)&&recent(request.resource.data.time);
+    allow create: if active()&&request.resource.data.keys().hasOnly(['from','body','pid','time'])
+      &&request.resource.data.from==uid()&&text(request.resource.data.body,500)&&str(request.resource.data.pid,150)
+      &&recent(request.resource.data.time)&&paired(request.resource.data);
    }
   }
  }

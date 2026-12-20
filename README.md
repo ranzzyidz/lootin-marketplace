@@ -1,4 +1,4 @@
-# Lootin
+# Lootin 2.1
 
 Marketplace game berbahasa Indonesia. Katalog dimulai kosong. Pengunjung boleh mencari dan membaca produk. Untuk bertransaksi mereka harus masuk dengan Google dan membuat username unik.
 
@@ -42,6 +42,25 @@ Biasanya aplikasi ada di [localhost:5173](http://localhost:5173/). Jika PowerShe
 4. **Pembeli** menggunakan akun berbeda. Pilih varian, jumlah, dan tujuan contoh. Keranjang menyimpan satu varian per produk dan dapat memproses hingga tiga produk berbeda sekaligus. Voucher berlaku untuk satu jenis produk per checkout. Stok dipakai bersama oleh seluruh varian.
 5. Buka **Pesanan → Penjualan** pada akun penjual lalu proses dan tandai dikirim. Pembeli dapat konfirmasi selesai atau mengajukan komplain. Setelah selesai, angka terjual diperbarui dan pembeli bisa memberi satu ulasan. Angka tersebut mengukur simulasi selesai. Tidak ada ulasan atau testimoni bawaan.
 
+## Memperbarui instalasi 2.0
+
+Hentikan Vite dengan Ctrl+C, lalu jalankan dari folder repo. Periksa perubahan lokal dengan `git status`. Jika ada modifikasi pribadi, simpan dulu sebelum menarik versi baru.
+
+```sh
+git pull --ff-only origin main
+npm test
+npm run build
+```
+
+Dependensi tetap sama. Jika konfigurasi lokal masih ada, lewati `npm run setup`. Bandingkan aturan Console dengan aturan versi sebelumnya. Jika keduanya sama, jalankan `npm run deploy:rules` lalu `npm run dev` dan muat ulang semua tab. Perintah pertama mengganti aturan di proyek Firebase tanpa menerbitkan Hosting. Jika situs 2.0 sudah tersedia untuk umum, jadwalkan pembaruan UI dan aturan bersama karena tab lama tidak bisa mengirim chat atau checkout setelah aturan berubah.
+
+### Perilaku 2.1
+
+- Satu akun bisa mengirim satu pesan setiap 2 detik dan membuat satu checkout setiap 5 detik. Satu checkout mencakup maksimal 3 produk berbeda. Firestore mencatat waktu server pada `chatLimits` dan `checkoutLimits` saat transaksi berhasil. Ini menambah satu penulisan per tindakan. Jeda berlaku lintas tab dan perangkat untuk akun yang sama.
+- ID checkout bertahan selama percobaan ulang dari formulir yang sama. Keranjang dan stok diperiksa ulang sebelum disimpan. Pesanan lama tetap tersedia. Tidak ada pengisian katalog atau penghapusan data.
+- Pengelola dapat membatalkan sengketa di **Pesanan**. Status dan pengembalian stok disimpan bersama. Pembatalan lama tidak dihitung ulang. Jika produk sudah dihapus permanen, pembatalan otomatis tidak bisa dilanjutkan.
+- Chat memuat 50 pesan terbaru dan menyediakan tombol untuk riwayat sebelumnya. Panel memuat voucher, laporan, dan 100 aktivitas terakhir hanya saat tab terkait dibuka. Batas berlaku pada tampilan, riwayat tetap tersimpan.
+
 ## Pengujian
 
 ```sh
@@ -60,11 +79,20 @@ npm run deploy
 
 Perintah ini membangun aplikasi, memasang aturan Firestore, dan memublikasikan hasil dari `dist` ke Firebase Hosting proyek **lootin-marketplace**. Periksa URL yang dikembalikan CLI. Jika memakai domain khusus, tambahkan domain itu ke Firebase Authentication. Periksa alur pengguna biasa, seller, dan developer dari browser berbeda sebelum membagikan link. Pengaturan repo privat terpisah dari akses publik ke situs Hosting.
 
+### Menghubungkan lootin.my.id
+
+1. Sesudah menguji URL Hosting, buka [Hosting Lootin](https://console.firebase.google.com/project/lootin-marketplace/hosting) dan pilih **Add custom domain**. Masukkan `lootin.my.id`.
+2. Di pengelola DNS aktif, masukkan nama, jenis, dan nilai record yang ditampilkan Firebase. Pertahankan record verifikasi. Jangan mengganti record email atau menyalin IP dari contoh proyek lain.
+3. Buka [Authentication](https://console.firebase.google.com/project/lootin-marketplace/authentication/settings) → **Authorized domains**, lalu tambahkan `lootin.my.id` tanpa protokol. Jika `www` juga dipakai, tambahkan dan arahkan secara terpisah.
+4. Tunggu sampai HTTPS siap. Uji login di jendela privat, akses pengunjung, pembuatan username, chat, dan checkout simulasi sebelum membagikan alamat.
+
+[Panduan domain Firebase Hosting](https://firebase.google.com/docs/hosting/custom-domain) · [Pengelolaan aturan](https://firebase.google.com/docs/rules/manage-deploy)
+
 ## Batas penggunaan beta
 
 - Profil, username, gambar, produk tayang, ulasan dan ringkasan jumlah terjual dapat dibaca publik. Jangan memasukkan informasi sensitif. Pesanan tersedia bagi pihak terkait dan pengelola. Isi chat hanya untuk peserta.
 - UI mengompresi gambar ke WebP sampai 140.000 karakter data URL per gambar, maksimum tiga gambar per produk. Gambar disimpan bersama dokumen Firestore. Pantau kuota pembacaan dan penulisan, terutama karena katalog dan profil menggunakan listener waktu nyata. Untuk skala lebih besar, pisahkan penyimpanan gambar, gunakan paginasi dan agregasi di server.
-- Produk di Sampah bisa dipulihkan selama 30 hari. Setelah itu pengelola dapat menghapus permanen secara manual. Pembatalan simulasi perlu penyesuaian stok manual. Log aktivitas mencatat tindakan panel dan belum menjadi audit independen.
+- Produk di Sampah bisa dipulihkan selama 30 hari. Setelah itu pengelola dapat menghapus permanen secara manual. Panel menahan penghapusan permanen selama ada pesanan terkait yang belum selesai. Log aktivitas mencatat tindakan panel dan belum menjadi audit independen.
 - Fitur bantuan menerima laporan kapan saja. Waktu respons bergantung pada pengelola. Hanya izinkan produk dan jasa yang diizinkan penerbit game. Jangan meminta kata sandi atau OTP.
 - Sebelum menerima uang sungguhan, diperlukan layanan backend tepercaya, integrasi penyedia pembayaran, verifikasi pembayaran, penanganan sengketa dan stok, perlindungan penyalahgunaan, serta pengujian operasional terpisah.
 

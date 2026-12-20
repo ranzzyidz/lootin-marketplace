@@ -408,7 +408,7 @@ export function Home() {
         </div>
         <img
           className={"heroimage " + (cfg.banner ? "custom" : "")}
-          src={cfg.banner || "/hero.svg"}
+          src={cfg.banner || "/hero.svg?v=2.1"}
           alt={
             cfg.banner
               ? "Banner Lootin"
@@ -570,6 +570,7 @@ export function Detail() {
     if (requireUser())
       nav("/checkout", {
         state: {
+          attempt: crypto.randomUUID(),
           direct: [{ pid: p.id, index: i, quantity: num }],
           from: loc.pathname,
         },

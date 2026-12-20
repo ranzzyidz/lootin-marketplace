@@ -1385,3 +1385,57 @@ dialog .panel input[type="checkbox"] {
     scroll-behavior: auto !important;
   }
 }
+
+.pulse-grid {
+  display: grid;
+  gap: var(--gap);
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.pulse-grid .panel {
+  align-content: space-between;
+}
+.pulse-summary {
+  background:
+    radial-gradient(ellipse at 100% 0%, var(--wash), transparent 76%),
+    var(--paper);
+}
+.pulse-summary h2 {
+  font-size: clamp(1.8rem, 3vw, 2.8rem);
+  overflow-wrap: anywhere;
+}
+.sim-label {
+  font-size: 0.8rem;
+  padding: 5px 10px;
+  background: var(--wash);
+  color: var(--action);
+  border-radius: 16px;
+}
+.pulse-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.pulse-metrics strong {
+  display: block;
+  font-size: 1.55rem;
+}
+.pulse-metrics strong small {
+  font-size: 1rem;
+}
+.pulse-link {
+  padding-block: 10px;
+  font-size: 0.9rem;
+}
+.pulse-link + .pulse-link {
+  border-top: 1px solid var(--line);
+}
+.pulse-link:hover,
+.pulse-metrics a:hover {
+  color: var(--action);
+}
+@media (min-width: 740px) and (max-width: 959px), (min-width: 1080px) {
+  .pulse-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  }
+}

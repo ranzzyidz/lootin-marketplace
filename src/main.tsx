@@ -409,6 +409,12 @@ function Info() {
           </>
         ) : (
           <>
+            <h3>Lootin 2.1</h3>
+            <p>
+              Checkout dilindungi dari pengiriman ganda. Stok kembali otomatis
+              saat pengelola membatalkan pesanan dalam sengketa. Chat memuat 50
+              pesan terbaru lebih dulu.
+            </p>
             <h3>Lootin 2.0</h3>
             <p>
               Akun Google, katalog dari penjual, pengajuan toko, pesan langsung,

@@ -5,13 +5,28 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
     target: "es2022",
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks(id) {
-          if (id.includes("/@firebase/firestore")) return "firestore";
-          if (id.includes("/@firebase/") || id.includes("/firebase/"))
-            return "firebase";
-          if (id.includes("node_modules")) return "vendor";
+        codeSplitting: {
+          includeDependenciesRecursively: false,
+          groups: [
+            {
+              name: "firestore",
+              test: /@?firebase[\\/]firestore/,
+              priority: 30,
+            },
+            { name: "firebase", test: /@?firebase[\\/]/, priority: 20 },
+            {
+              name: "react",
+              test: /[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 15,
+            },
+            {
+              name: "vendor",
+              test: /node_modules|preload-helper/,
+              priority: 10,
+            },
+          ],
         },
       },
     },

@@ -14,19 +14,12 @@ import {
   getDoc,
   getFirestore,
   runTransaction,
+  type DocumentData,
   writeBatch,
   type Firestore,
   type WriteBatch,
 } from "firebase/firestore";
-import {
-  lineTotal,
-  validHandle,
-  type Person,
-  type Line,
-  type Order,
-  type Voucher,
-  type Product,
-} from "./core";
+import { validHandle, type Person } from "./core";
 
 export let db: Firestore;
 export let auth: Auth;
@@ -78,7 +71,10 @@ export const commit = (build: (b: WriteBatch) => void) => {
   build(b);
   return b.commit();
 };
-export function audit(b: WriteBatch, event: string) {
+export function audit(
+  b: { set(target: ReturnType<typeof fresh>, data: DocumentData): unknown },
+  event: string,
+) {
   b.set(fresh("logs"), {
     event: event.slice(0, 240),
     by: auth.currentUser!.uid,
@@ -124,69 +120,5 @@ export async function register(
     if ((await tx.get(h)).exists()) throw Error("Username sudah digunakan.");
     tx.set(h, { uid: u.uid });
     tx.set(ref("users/" + u.uid), profile);
-  });
-}
-export async function checkout(
-  lines: Line[],
-  destination: Record<string, string>,
-  method: string,
-  amounts: number[],
-  code: string,
-  clear: boolean,
-) {
-  const buyer = auth.currentUser!.uid;
-  if (
-    lines.length < 1 ||
-    lines.length > 3 ||
-    new Set(lines.map((l) => l.pid)).size !== lines.length
-  )
-    throw Error("Pilih satu sampai tiga produk berbeda per checkout.");
-  const orderRefs = lines.map(() => fresh("orders"));
-  await runTransaction(db, async (tx) => {
-    const latest = await Promise.all(
-      lines.map((l) => tx.get(ref("products/" + l.pid))),
-    );
-    const flash = (await tx.get(ref("settings/site"))).data()?.flash ?? true;
-    const voucher = code
-      ? ((await tx.get(ref("vouchers/" + code))).data() as Voucher | undefined)
-      : undefined;
-    if (code && (!voucher || lines.length !== 1))
-      throw Error("Voucher hanya berlaku untuk satu baris produk.");
-    const personal = clear ? await tx.get(ref("personal/" + buyer)) : null;
-    const t = Date.now();
-    latest.forEach((snap, i) => {
-      const l = lines[i],
-        p = snap.data() as Product | undefined;
-      if (!p || p.seller === buyer)
-        throw Error("Produk tidak tersedia atau milikmu sendiri.");
-      const amount = lineTotal(p, l, t, flash, voucher);
-      if (amount !== amounts[i])
-        throw Error("Harga berubah. Periksa ringkasan kembali.");
-      const order: Omit<Order, "id"> = {
-        ...l,
-        destination: destination[l.pid].trim(),
-        buyer,
-        seller: p.seller,
-        title: p.title,
-        variant: p.variants[l.index].name,
-        method,
-        coupon: code,
-        amount,
-        created: t,
-        updated: t,
-        status: "pending",
-      };
-      tx.set(orderRefs[i], order);
-      tx.update(snap.ref, {
-        stock: p.stock - l.quantity,
-        reservation: orderRefs[i].id,
-      });
-    });
-    if (personal?.exists())
-      tx.update(personal.ref, {
-        cart: (personal.data().cart || []).filter(
-          (r: Line) => !lines.some((l) => r.pid === l.pid),
-        ),
-      });
   });
 }

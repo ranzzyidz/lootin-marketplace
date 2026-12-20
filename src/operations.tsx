@@ -22,9 +22,14 @@ import {
   Users,
   Zap,
 } from "lucide-react";
-import { deleteDoc, type WriteBatch } from "firebase/firestore";
+import {
+  increment,
+  runTransaction,
+  deleteDoc,
+  type WriteBatch,
+} from "firebase/firestore";
 import { useApp, statusLabel } from "./store";
-import { commit, audit, fresh, ref } from "./cloud";
+import { db, commit, audit, fresh, ref } from "./cloud";
 import {
   approved,
   categories,
@@ -56,8 +61,9 @@ function useChange() {
 function Row({ children }: { children: ReactNode }) {
   return <div className="panel between wrap">{children}</div>;
 }
-function Overview({ seller }: { seller: boolean }) {
-  const { people, products, uid, orders, requests, dev, now } = useApp();
+function Overview({ seller, base }: { seller: boolean; base: string }) {
+  const { people, products, catalog, uid, orders, requests, dev, now } =
+    useApp();
   const list = seller ? orders.filter((o) => o.seller === uid) : orders;
   const done = list.filter((o) => o.status === "complete");
   const bars = Array.from({ length: 7 }, (_, i) => {
@@ -70,64 +76,144 @@ function Overview({ seller }: { seller: boolean }) {
     };
   });
   const max = Math.max(1, ...bars.map((b) => b.value));
-  const metrics = [
-    [
-      "Produk",
-      products.filter(
-        (p) => (!seller || p.seller === uid) && p.status === "live",
-      ).length,
-    ],
-    ["Pesanan", list.length],
-    ["Selesai", done.length],
+  const inventory = seller
+    ? products.filter((p) => p.seller === uid)
+    : products;
+  const visible = seller ? catalog.filter((p) => p.seller === uid) : catalog;
+  const ordersPath = seller ? "/orders?tab=sales" : base + "/orders";
+  const queue = [
+    {
+      label: "Stok habis",
+      to: base + "/products",
+      count: visible.filter((p) => !p.stock).length,
+    },
+    {
+      label: "Menunggu tinjauan",
+      to: base + "/products",
+      count: inventory.filter((p) => p.status === "pending").length,
+    },
     ...(seller
-      ? []
+      ? [
+          {
+            label: "Pesanan baru",
+            to: ordersPath,
+            count: list.filter((o) => o.status === "pending").length,
+          },
+        ]
       : [
-          ["Pengguna", people.length],
-          [
-            "Pengajuan toko",
-            requests.filter((r) => r.status === "pending").length,
-          ],
+          {
+            label: "Pengajuan toko",
+            to: base + "/requests",
+            count: requests.filter((a) => a.status === "pending").length,
+          },
+          {
+            label: "Sengketa terbuka",
+            to: ordersPath,
+            count: list.filter((o) => o.status === "dispute").length,
+          },
         ]),
   ];
   return (
     <>
-      <section className="panel stack">
-        <p>Nilai pesanan selesai · simulasi</p>
-        <h2>{money(done.reduce((n, o) => n + o.amount, 0))}</h2>
-        <div className="between wrap">
-          {metrics.map(([name, n]) => (
-            <div key={name}>
-              <h3>{n}</h3>
-              <small>{name}</small>
+      <div className="pulse-grid">
+        <section className="panel stack pulse-summary">
+          <div className="between wrap">
+            <span>Nilai pesanan selesai</span>
+            <b className="sim-label">Simulasi</b>
+          </div>
+          <h2>{money(done.reduce((n, o) => n + o.amount, 0))}</h2>
+          <div className="pulse-metrics">
+            <Link to={ordersPath}>
+              <strong>
+                {done.length} <small>/ {list.length}</small>
+              </strong>
+              <small>Pesanan selesai</small>
+            </Link>
+            <Link to={base + "/products"}>
+              <strong>
+                {visible.length} <small>/ {inventory.length}</small>
+              </strong>
+              <small>Produk tayang</small>
+            </Link>
+          </div>
+          <small>
+            Total produk mencakup{" "}
+            {inventory.filter((p) => p.status === "trash").length} di sampah.
+          </small>
+        </section>
+        <section className="panel stack">
+          <h3>Perlu diperiksa</h3>
+          <div>
+            {queue.map((q) => (
+              <Link key={q.label} to={q.to} className="row pulse-link">
+                <span className="grow">{q.label}</span>
+                <b className={q.count ? "accent" : ""}>{q.count}</b>
+                <ChevronRight size={16} />
+              </Link>
+            ))}
+          </div>
+        </section>
+        <section className="panel stack">
+          <h3>Pesanan 7 hari terakhir</h3>
+          <div className="chart">
+            {bars.map((b, i) => (
+              <div key={b.day} aria-label={b.day + " " + b.value + " pesanan"}>
+                <b>{b.value}</b>
+                <span
+                  style={{
+                    height: 4 + (b.value / max) * 100,
+                    background: !b.value
+                      ? "var(--line)"
+                      : i === 6
+                        ? "var(--orange)"
+                        : "color-mix(in srgb,var(--orange) 58%,var(--paper))",
+                  }}
+                />
+                <small>{b.day}</small>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="panel stack">
+          <div className="between wrap">
+            <h3>Aktivitas pesanan</h3>
+            <Link className="accent" to={ordersPath}>
+              Lihat semua
+            </Link>
+          </div>
+          {!list.length ? (
+            <p>Pesanan pertama akan muncul di sini saat pembeli checkout.</p>
+          ) : (
+            <div>
+              {list.slice(0, 3).map((o) => (
+                <Link className="row pulse-link" key={o.id} to={ordersPath}>
+                  <div className="grow">
+                    <b className="block truncate">{o.title}</b>
+                    <small>{statusLabel[o.status]}</small>
+                  </div>
+                  <strong>{money(o.amount)}</strong>
+                </Link>
+              ))}
             </div>
-          ))}
-        </div>
-      </section>
-      <div className="panel stack">
-        <h3>Pesanan 7 hari terakhir</h3>
-        <div className="chart">
-          {bars.map((b) => (
-            <div key={b.day}>
-              <b>{b.value}</b>
-              <span style={{ height: 4 + (b.value / max) * 100 }} />
-              <small>{b.day}</small>
-            </div>
-          ))}
-        </div>
+          )}
+        </section>
       </div>
       {dev && !seller && (
-        <p className="note">
-          Mode developer · Lootin 2.0 · {people.length} profil ·{" "}
-          {products.length} produk tersinkron.{" "}
-          <Link to="/status">Status layanan</Link>
-        </p>
+        <div className="between wrap">
+          <small>
+            Lootin 2.1 · {people.length} pengguna · {inventory.length} produk
+            tersimpan
+          </small>
+          <Link className="accent" to="/status">
+            Status layanan
+          </Link>
+        </div>
       )}
     </>
   );
 }
 function ProductForm({ item, close }: { item?: Product; close: () => void }) {
-  const { me, games, staff, saving, notify } = useApp(),
-    change = useChange();
+  const { me, games, staff, saving, notify, run } = useApp();
   const [variants, set] = useState(item?.variants || [{ name: "", price: 0 }]),
     [images, photos] = useState(item?.images || []);
   const direct = approved(me!);
@@ -183,16 +269,30 @@ function ProductForm({ item, close }: { item?: Product; close: () => void }) {
               reason: "",
               updated: Date.now(),
             };
-            const ok = await change(
-              draft
-                ? "Draf disimpan"
-                : direct
-                  ? "Produk diterbitkan"
-                  : "Produk dikirim untuk ditinjau",
-              (b) => {
-                if (item) b.update(target, p);
-                else b.set(target, p);
-              },
+            const event = draft
+              ? "Draf disimpan"
+              : direct
+                ? "Produk diterbitkan"
+                : "Produk dikirim untuk ditinjau";
+            const ok = await run(
+              () =>
+                runTransaction(db, async (tx) => {
+                  if (item) {
+                    const current = (await tx.get(target)).data();
+                    if (
+                      !current ||
+                      current.stock !== item.stock ||
+                      current.updated !== item.updated ||
+                      current.status !== item.status
+                    )
+                      throw Error(
+                        "Produk atau stok berubah. Tutup formulir dan buka kembali untuk melihat data terbaru.",
+                      );
+                    tx.update(target, p);
+                  } else tx.set(target, p);
+                  if (staff) audit(tx, event);
+                }),
+              event,
             );
             if (ok) close();
           }}
@@ -366,7 +466,7 @@ function ProductForm({ item, close }: { item?: Product; close: () => void }) {
   );
 }
 function Products({ tab, seller }: { tab: string; seller: boolean }) {
-  const { uid, products, person, staff, game, now, run } = useApp(),
+  const { uid, products, person, staff, game, now, run, orders } = useApp(),
     change = useChange();
   const [edit, set] = useState<Product | null | undefined>(),
     [status, show] = useState("");
@@ -470,6 +570,13 @@ function Products({ tab, seller }: { tab: string; seller: boolean }) {
                 <button onClick={() => move(p, "draft")}>
                   Pulihkan ke draf
                 </button>
+              ) : staff &&
+                orders.some(
+                  (o) =>
+                    o.pid === p.id &&
+                    !["complete", "cancelled"].includes(o.status),
+                ) ? (
+                <small>Masih ada pesanan yang perlu diselesaikan.</small>
               ) : staff ? (
                 <button
                   onClick={() =>
@@ -887,6 +994,7 @@ function More({ tab }: { tab: string }) {
   if (tab === "logs")
     return (
       <>
+        <small>Menampilkan hingga 100 aktivitas terbaru.</small>
         {!logs.length && <Empty title="Belum ada aktivitas" />}
         {[...logs]
           .sort((a, b) => b.time - a.time)
@@ -950,18 +1058,32 @@ function More({ tab }: { tab: string }) {
                   <button
                     className="outline"
                     key={status}
-                    onClick={() =>
-                      change("Sengketa " + o.id + " · " + status, (b) =>
+                    onClick={() => {
+                      if (
+                        status === "cancelled" &&
+                        !confirm(
+                          "Batalkan simulasi dan kembalikan " +
+                            o.quantity +
+                            " unit ke stok?",
+                        )
+                      )
+                        return;
+                      change("Sengketa " + o.id + " · " + status, (b) => {
                         b.update(ref("orders/" + o.id), {
                           status,
                           updated: Date.now(),
-                        }),
-                      )
-                    }
+                        });
+                        if (status === "cancelled")
+                          b.update(ref("products/" + o.pid), {
+                            stock: increment(o.quantity),
+                            returned: o.id,
+                          });
+                      });
+                    }}
                   >
                     {status === "sent"
                       ? "Kembali ke pembeli"
-                      : "Batalkan simulasi"}
+                      : "Batalkan & kembalikan stok"}
                   </button>
                 ))}
               </div>
@@ -1082,7 +1204,7 @@ export default function Operations() {
             </NavLink>
           ))}
           {seller && (
-            <Link to="/orders">
+            <Link to="/orders?tab=sales">
               <ShoppingBag />
               Pesanan
             </Link>
@@ -1091,7 +1213,7 @@ export default function Operations() {
         <div key={tab} className="stack">
           <h2>{links.find(([k]) => k === tab)?.[1]}</h2>
           {tab === "home" ? (
-            <Overview seller={seller} />
+            <Overview seller={seller} base={base} />
           ) : ["products", "flash", "trash"].includes(tab) ? (
             <Products tab={tab} seller={seller} />
           ) : tab === "games" ? (

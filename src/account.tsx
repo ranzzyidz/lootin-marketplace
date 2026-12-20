@@ -281,7 +281,7 @@ function PublicProfile({ u, shop }: { u: Person; shop: boolean }) {
               <Identity u={u} shop={shop} />
             </h2>
             <small>
-              @{u.handle} · {now - u.active < 150000 ? "Online" : "Offline"} ·
+              @{u.handle} · {now - u.active < 330000 ? "Online" : "Offline"} ·
               Bergabung {date(u.joined)}
             </small>
           </div>

@@ -4,6 +4,7 @@ import {
   useState,
   useEffect,
   useCallback,
+  useMemo,
   useRef,
   type ReactNode,
 } from "react";
@@ -11,6 +12,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   collection,
   onSnapshot,
+  orderBy,
+  limit,
   query,
   where,
   setDoc,
@@ -40,10 +43,15 @@ import {
 
 type Filter = [string, "==" | "array-contains", string];
 const ready = connect();
-export function useRows<T>(path: string, enabled: boolean, filter?: Filter) {
+export function useRows<T>(
+  path: string,
+  enabled: boolean,
+  filter?: Filter,
+  recent?: [string, number],
+) {
   const [data, set] = useState<{ key: string; items: T[] }>();
   const [error, fail] = useState("");
-  const key = JSON.stringify([path, filter, enabled]);
+  const key = JSON.stringify([path, filter, enabled, recent]);
   useEffect(() => {
     fail("");
     if (!enabled) {
@@ -51,8 +59,11 @@ export function useRows<T>(path: string, enabled: boolean, filter?: Filter) {
       return;
     }
     const c = collection(db, path);
+    const source = filter ? query(c, where(...filter)) : c;
     return onSnapshot(
-      filter ? query(c, where(...filter)) : c,
+      recent
+        ? query(source, orderBy(recent[0], "desc"), limit(recent[1]))
+        : source,
       (s) =>
         set({
           key,
@@ -181,8 +192,8 @@ function useMarket() {
       if (!document.hidden)
         updateDoc(ref("users/" + uid), { active: Date.now() }).catch(() => {});
     };
-    ping();
-    const t = setInterval(ping, 90000);
+    if (Date.now() - me.active > 60000) ping();
+    const t = setInterval(ping, 240000);
     return () => clearInterval(t);
   }, [me?.id, me?.blocked]);
   const active = !!me && !me.blocked,
@@ -195,7 +206,11 @@ function useMarket() {
     (cfg.maintenance === "all" || cfg.maintenance === part) &&
     (!cfg.until || cfg.until > now);
   const people = useRows<Person>("users", !!firebase);
-  const person = (id: string) => people.items.find((u) => u.id === id);
+  const peopleById = useMemo(
+    () => new Map(people.items.map((u) => [u.id, u])),
+    [people.items],
+  );
+  const person = (id: string) => peopleById.get(id);
   const games = useRows<Game>("games", !!firebase);
   const game = (id: string) => games.items.find((g) => g.id === id);
   const products = useRows<Product>(
@@ -221,11 +236,14 @@ function useMarket() {
     "receipts",
     !!firebase,
   );
-  const counts = new Map<string, number>();
-  for (const r of receipts.items) {
-    for (const k of ["p/" + r.pid, "s/" + r.seller])
-      counts.set(k, (counts.get(k) || 0) + r.quantity);
-  }
+  const counts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const r of receipts.items) {
+      for (const k of ["p/" + r.pid, "s/" + r.seller])
+        counts.set(k, (counts.get(k) || 0) + r.quantity);
+    }
+    return counts;
+  }, [receipts.items]);
   const sold = (pid: string) => counts.get("p/" + pid) || 0;
   const sellerSold = (id: string) => counts.get("s/" + id) || 0;
   const purchases = useRows<Order>(
@@ -238,14 +256,23 @@ function useMarket() {
     "==",
     uid,
   ]);
-  const orders = [...purchases.items, ...sales.items].sort(
-    (a, b) => b.updated - a.updated,
+  const orders = useMemo(
+    () =>
+      [...purchases.items, ...sales.items].sort(
+        (a, b) => b.updated - a.updated,
+      ),
+    [purchases.items, sales.items],
   );
   const requests = useRows<Application>("applications", staff);
   const application = useOne<Application>("applications/" + uid, active);
-  const vouchers = useRows<Voucher>("vouchers", staff);
-  const reports = useRows<Report>("reports", staff);
-  const logs = useRows<Log>("logs", staff);
+  const viewing = (tab: string) =>
+    staff &&
+    ["/admin/", "/developer/"].some(
+      (base) => loc.pathname.replace(/\/+$/, "") === base + tab,
+    );
+  const vouchers = useRows<Voucher>("vouchers", viewing("vouchers"));
+  const reports = useRows<Report>("reports", viewing("reports"));
+  const logs = useRows<Log>("logs", viewing("logs"), undefined, ["time", 100]);
   const rooms = useRows<Room>("rooms", active, [
     "members",
     "array-contains",

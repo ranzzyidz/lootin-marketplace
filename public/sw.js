@@ -1,5 +1,5 @@
 // Keep only public, versioned assets and the generic shell. Never cache auth or API traffic.
-const id = "lootin-shell-2";
+const id = "lootin-shell-2-1";
 self.addEventListener("install", (event) =>
   event.waitUntil(
     caches
